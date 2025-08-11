@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>财务管理综合题备考助手</title>
+    <!-- 使用 Tailwind CSS 加载，用于美化界面 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .timer-display {
+            font-variant-numeric: tabular-nums;
+        }
+        .answer-content pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <!-- 主应用容器 -->
+    <div class="bg-white rounded-2xl shadow-xl p-8 max-w-4xl w-full flex flex-col gap-8">
+        
+        <!-- 顶部功能区：计时器 -->
+        <div class="flex-1 space-y-4">
+            <!-- 计时器部分 -->
+            <div class="bg-gradient-to-br from-green-500 to-emerald-600 text-white rounded-xl p-6 shadow-lg text-center">
+                <div class="text-lg font-semibold mb-2">综合题倒计时</div>
+                <div id="timer" class="text-6xl font-bold timer-display">25:00</div>
+                <div class="mt-4 flex justify-center space-x-4">
+                    <button id="start-btn" class="bg-white text-emerald-600 px-6 py-2 rounded-full font-bold shadow-md hover:bg-gray-100 transition-colors">开始</button>
+                    <button id="reset-btn" class="bg-white text-emerald-600 px-6 py-2 rounded-full font-bold shadow-md hover:bg-gray-100 transition-colors">重置</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 题目内容区 -->
+        <div class="flex-1 bg-gray-50 rounded-xl p-6 shadow-inner overflow-y-auto max-h-[80vh] flex flex-col">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-4">财务管理综合题练习</h2>
+            <div id="exam-content" class="prose max-w-none text-gray-700 text-sm flex-1">
+                <p class="text-center font-bold text-lg text-emerald-600">从下方列表中选择年份和题号来开始练习</p>
+                <div id="controls" class="flex flex-wrap gap-4 justify-center mt-4 mb-8">
+                    <!-- 年份选择 -->
+                    <select id="year-select" class="rounded-md border-gray-300 shadow-sm focus:border-emerald-300 focus:ring focus:ring-emerald-200 focus:ring-opacity-50">
+                        <option value="">选择年份</option>
+                        <option value="2020">2020年真题</option>
+                        <option value="2021">2021年真题</option>
+                        <option value="2022">2022年真题</option>
+                        <option value="2023">2023年真题</option>
+                        <option value="2024">2024年真题</option>
+                        <option value="2025-1">2025年模拟（一）</option>
+                        <option value="2025-2">2025年模拟（二）</option>
+                        <option value="2025-3">2025年模拟（三）</option>
+                    </select>
+                    <!-- 题号选择 -->
+                    <select id="question-select" class="rounded-md border-gray-300 shadow-sm focus:border-emerald-300 focus:ring focus:ring-emerald-200 focus:ring-opacity-50" disabled>
+                        <option value="">选择题号</option>
+                    </select>
+                    <button id="load-btn" class="bg-emerald-600 text-white px-4 py-2 rounded-lg shadow-md hover:bg-emerald-700 transition-colors" disabled>加载题目</button>
+                </div>
+                <div id="question-display" class="border-t border-gray-200 pt-6">
+                    <!-- 题目内容将加载到此处 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 消息弹窗 -->
+    <div id="message-box" class="fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg p-6 shadow-2xl text-center max-w-sm w-full">
+            <p id="message-text" class="text-xl font-semibold text-gray-800 mb-4"></p>
+            <button id="close-message-btn" class="bg-emerald-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-emerald-700 transition-colors">确定</button>
+        </div>
+    </div>
+
+    <script>
+        // JavaScript for the timer, and content loading
+        const timerDisplay = document.getElementById('timer');
+        const startBtn = document.getElementById('start-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const yearSelect = document.getElementById('year-select');
+        const questionSelect = document.getElementById('question-select');
+        const loadBtn = document.getElementById('load-btn');
+        const questionDisplay = document.getElementById('question-display');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+        const closeMessageBtn = document.getElementById('close-message-btn');
+
+        let countdown;
+        let timeLeft;
+        let isRunning = false;
+
+        // 计时器功能
+        function startTimer() {
+            if (isRunning) return;
+            if (timeLeft <= 0) {
+                showMessage("时间到！请重置计时器。");
+                return;
+            }
+            isRunning = true;
+            countdown = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                if (timeLeft <= 0) {
+                    clearInterval(countdown);
+                    isRunning = false;
+                    showMessage("25分钟已到，请检查答题情况。");
+                }
+            }, 1000);
+        }
+
+        function resetTimer() {
+            clearInterval(countdown);
+            isRunning = false;
+            timeLeft = 25 * 60; // 25 minutes
+            updateTimerDisplay();
+        }
+
+        function updateTimerDisplay() {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            timerDisplay.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        startBtn.addEventListener('click', startTimer);
+        resetBtn.addEventListener('click', resetTimer);
+
+        resetTimer(); // 初始化计时器
+
+        // 题目和答案数据
+        const examData = {
+            '2020': {
+                '1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 (本小题12分)</h4>
+                        <p>甲公司是一家上市公司，企业所得税税率为25%，相关资料如下：</p>
+                        <p class="mt-4"><strong>资料一：</strong>公司为扩大生产经营准备购置一条新生产线，计划于2020年初一次性投入资金6000万元，全部形成固定资产并立即投入使用，建设期为0年，使用年限为6年，新生产线每年增加营业收入3000万元，增加付现成本1000万元。新生产线开始投产时需垫支营运资金700万元，在项目终结时一次性收回。固定资产采用直线法计提折旧、预计净残值为1200万元。公司所要求的最低投资收益率为8%，相关资金时间价值系数为：(P/A, 8%, 5) = 3.9927, (P/F, 8%, 6) = 0.6302。</p>
+                        <p class="mt-4"><strong>资料二：</strong>为满足购置生产线的资金需求，公司设计了两个筹资方案。方案一为向银行借款6000万元，期限为6年，年利率为6%，每年年末付息一次，到期还本。方案二为发行普通股1000万股，每股发行价为6元。公司将持续执行稳定增长的股利政策，每年股利增长率为3%。预计公司2020年每股股利(D0)为0.48元。</p>
+                        <p class="mt-4"><strong>资料三：</strong>已知筹资方案实施前，公司发行在外的普通股股数为3000万股，年利息费用为500万元。经测算，追加筹资后预计年息税前利润可达到2200万元。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算新生产线项目的下列指标：①第0年的现金净流量；②第1-5年每年的现金净流量；③第6年的现金净流量；④现值指数。</p>
+                        <p>(2) 根据现值指数指标，判断公司是否应该进行新生产线投资，并说明理由。</p>
+                        <p>(3) 根据资料二，计算：①银行借款的资本成本率；②发行股票的资本成本率。</p>
+                        <p>(4) 根据资料二、资料三，计算两个筹资方案的每股收益无差别点，判断公司应该选择哪个筹资方案，并说明理由。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 答案与解析</h4>
+                        <p><strong>(1)计算新生产线项目的下列指标：</strong></p>
+                        <p>① 第0年的现金净流量 = -(6000 + 700) = -6700 (万元)。</p>
+                        <p>② 年折旧额 = (固定资产原值 - 净残值) / 使用年限 = (6000 - 1200) / 6 = 800 (万元)。</p>
+                        <p>第1-5年每年的现金净流量 = 收入 × (1 - 所得税税率) - 付现成本 × (1 - 所得税税率) + 非付现成本 × 所得税税率</p>
+                        <p>NCF = 3000 × (1 - 25%) - 1000 × (1 - 25%) + 800 × 25% = 1700 (万元)。</p>
+                        <p>③ 第6年的现金净流量 = 第6年营业现金净流量 + 收回垫支的营运资金 + 残值变现 = 1700 + 700 + 1200 = 3600 (万元)。</p>
+                        <p>④ 现值指数 = 未来现金净流量现值 / 原始投资额现值 = [1700 × (P/A, 8%, 5) + 3600 × (P/F, 8%, 6)] / 6700</p>
+                        <p>= (1700 × 3.9927 + 3600 × 0.6302) / 6700 ≈ 1.35。</p>
+                        <p><strong>(2)根据现值指数指标，判断公司是否应该进行新生产线投资，并说明理由。</strong></p>
+                        <p>因为现值指数大于1，所以应该进行新生产线投资。</p>
+                        <p><strong>(3)根据资料二，计算：</strong></p>
+                        <p>① 银行借款的资本成本率 = 债务利息率 × (1 - 所得税税率) = 6% × (1 - 25%) = 4.5%。</p>
+                        <p>② 发行股票的资本成本率 = D1/P0 + g = 0.48 × (1 + 3%) / 6 + 3% = 11%。</p>
+                        <p><strong>(4)根据资料二、资料三，计算两个筹资方案的每股收益无差别点，判断公司应该选择哪个筹资方案，并说明理由。</strong></p>
+                        <p>根据公式：[(EBIT - I1) × (1 - T) - DP1] / N1 = [(EBIT - I2) × (1 - T) - DP2] / N2，可列式：</p>
+                        <p>[(EBIT - 500 - 6000 × 6%) × (1 - 25%)] / 3000 = [(EBIT - 500) × (1 - 25%)] / (3000 + 1000)</p>
+                        <p>解得：EBIT = 1940 (万元)。</p>
+                        <p>由于筹资后预计年息税前利润可达到2200万元，大于1940万元，所以应该选择方案一（债务筹资）。</p>
+                    `
+                },
+                '2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 (本小题13分)</h4>
+                        <p>甲公司是一家制造业公司，两年来经营状况稳定，并且产销平衡，相关资料如下：</p>
+                        <p><strong>资料一：</strong>公司2019年度资产负债表和利润表，如下表所示。</p>
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">资产</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">2019年末余额</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">负债和股东权益</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">2019年末余额</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">2019年发生额</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">货币资金</td><td class="px-6 py-4 whitespace-nowrap">1000</td><td class="px-6 py-4 whitespace-nowrap">应付账款</td><td class="px-6 py-4 whitespace-nowrap">2100</td><td class="px-6 py-4 whitespace-nowrap">营业收入</td><td class="px-6 py-4 whitespace-nowrap">30000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">应收账款</td><td class="px-6 py-4 whitespace-nowrap">5000</td><td class="px-6 py-4 whitespace-nowrap">短期借款</td><td class="px-6 py-4 whitespace-nowrap">3100</td><td class="px-6 py-4 whitespace-nowrap">营业成本</td><td class="px-6 py-4 whitespace-nowrap">18000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">存货</td><td class="px-6 py-4 whitespace-nowrap">2000</td><td class="px-6 py-4 whitespace-nowrap">长期借款</td><td class="px-6 py-4 whitespace-nowrap">4800</td><td class="px-6 py-4 whitespace-nowrap">期间费用</td><td class="px-6 py-4 whitespace-nowrap">6000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">固定资产</td><td class="px-6 py-4 whitespace-nowrap">12000</td><td class="px-6 py-4 whitespace-nowrap">股东权益</td><td class="px-6 py-4 whitespace-nowrap">10000</td><td class="px-6 py-4 whitespace-nowrap">利润总额</td><td class="px-6 py-4 whitespace-nowrap">6000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">资产合计</td><td class="px-6 py-4 whitespace-nowrap">20000</td><td class="px-6 py-4 whitespace-nowrap">负债与股东权益合计</td><td class="px-6 py-4 whitespace-nowrap">20000</td><td class="px-6 py-4 whitespace-nowrap">净利润</td><td class="px-6 py-4 whitespace-nowrap">4500</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4"><strong>资料二：</strong>全年购货成本9450万元，公司永久性流动资产为2500万元，一年按360天计算。</p>
+                        <p class="mt-4"><strong>资料三：</strong>公司收紧赊销政策导致收入减少6000万元，变动成本率为70%，机会成本减少500万元，收账费用减少200万元。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 根据资料一，计算2019年末营运资金数额。</p>
+                        <p>(2) 根据资料一，计算：①营业毛利率；②资产周转率；③净资产收益率。</p>
+                        <p>(3) 根据资料一、二，计算：①存货周转期；②应收账款周转期；③应付账款周转期；④现金周转期(以上计算结果均用天数表示)。</p>
+                        <p>(4) 根据资料一、二，依据公司资产与资金来源期限结构的匹配情况，判断该公司流动资产融资策略属于哪种类型。</p>
+                        <p>(5) 根据资料三，计算收缩信用政策对税前利润的影响额(税前利润增加用正数，减少用负数)，判断是否应收缩信用政策。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 答案与解析</h4>
+                        <p><strong>(1)计算2019年末营运资金数额。</strong></p>
+                        <p>营运资金数额 = 流动资产 - 流动负债 = (货币资金 + 存货 + 应收账款) - (应付账款 + 短期借款)</p>
+                        <p>= (1000 + 2000 + 5000) - (2100 + 3100) = 2800 (万元)。</p>
+                        <p><strong>(2)根据资料一，计算：</strong></p>
+                        <p>① 营业毛利率 = (营业收入 - 营业成本) / 营业收入 × 100% = (30000 - 18000) / 30000 × 100% = 40%。</p>
+                        <p>② 资产周转率 = 营业收入 / 总资产 = 30000 / 20000 = 1.5 (次)。</p>
+                        <p>③ 净资产收益率 = 净利润 / 平均所有者权益 × 100% = 4500 / 10000 × 100% = 45%。</p>
+                        <p><strong>(3)根据资料一、二，计算：</strong></p>
+                        <p>① 存货周转期 = 存货平均余额 / (营业成本 / 360) = 2000 / (18000 / 360) = 40 (天)。</p>
+                        <p>② 应收账款周转期 = 应收账款平均余额 / (营业收入 / 360) = 5000 / (30000 / 360) = 60 (天)。</p>
+                        <p>③ 应付账款周转期 = 应付账款平均余额 / (购货成本 / 360) = 2100 / (9450 / 360) = 80 (天)。</p>
+                        <p>④ 现金周转期 = 存货周转期 + 应收账款周转期 - 应付账款周转期 = 40 + 60 - 80 = 20 (天)。</p>
+                        <p><strong>(4)根据资料一、二，判断该公司流动资产融资策略属于哪种类型。</strong></p>
+                        <p>波动性流动资产 = 1000 + 5000 + 2000 - 2500 = 5500 (万元)，短期来源 = 3100 (万元)。</p>
+                        <p>因为波动性流动资产大于短期来源，所以公司采用的不是激进型策略。公司长期需求 = 2500 + 12000 = 14500 (万元)，长期供给 = 20000 - 3100 = 16900 (万元)。因为长期供给大于长期需求，所以该公司采用的是保守型融资策略。</p>
+                        <p><strong>(5)根据资料三，计算收缩信用政策对税前利润的影响额，判断是否应收缩信用政策。</strong></p>
+                        <p>收入变动对税前利润的影响金额 = 营业收入变动额 × (1 - 变动成本率) = -6000 × (1 - 70%) = -1800 (万元)。</p>
+                        <p>成本费用变动对税前利润的影响金额 = 机会成本减少 + 收账费用减少 = 500 + 200 = 700 (万元)。</p>
+                        <p>税前损益变动金额 = -1800 + 700 = -1100 (万元)。</p>
+                        <p>由于税前损益减少，所以不应该收缩信用政策。</p>
+                    `
+                },
+            },
+            '2021': {
+                '1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 (本小题12分)</h4>
+                        <p>甲公司计划在2021年初构建一条新生产线，现有A、B两个互斥投资方案，有关资料如下：</p>
+                        <p><strong>资料一：</strong>A方案需要一次性投资30000000元，建设期为0年，该生产线可用3年，按直线法计提折旧，净残值为0，第1年可取得税后营业利润10000000元，以后每年递增20%。</p>
+                        <p><strong>资料二：</strong>B方案需要一次性投资50000000元，建设期为0年，该生产线可用5年，按直线法计提折旧，净残值为0，投产后每年可获得营业收入35000000元，每年付现成本为8000000元。在投产期初需垫支营运资金5000000元，并于营业期满时一次性收回。</p>
+                        <p><strong>资料三：</strong>企业适用的所得税税率是25%，项目折现率为8%，已知：(P/F, 8%, 3)=0.7938, (P/F, 8%, 4)=0.7350, (P/F, 8%, 5)=0.6806, (P/A, 8%, 3)=2.5771, (P/A, 8%, 4)=3.3121, (P/A, 8%, 5)=3.9927。</p>
+                        <p><strong>资料四：</strong>为筹集投资所需资金，甲公司在2021年1月1日按面值发行可转换债券，每张面值100元，票面利率为1%，按年计息，每年年末支付一次利息，一年后可以转换为公司股票，转换价格为每股20元。如果按面值发行相同期限、相同付息方式的普通债券，票面利率需要设定为5%。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算A方案每年的营业现金流量、净现值、现值指数。</p>
+                        <p>(2) 计算B方案原始投资额、第一到第四年的现金净流量以及第五年的现金净流量、净现值。</p>
+                        <p>(3) 分别计算两个方案的年金净流量，判断选择哪个方案。</p>
+                        <p>(4) 根据计算(3)的结果选择的方案，计算可转换债券在发行当年比一般债券节约的利息支出、可转换债券的转换比率。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 答案与解析</h4>
+                        <p><strong>(1)计算A方案每年的营业现金流量、净现值、现值指数。</strong></p>
+                        <p>折旧 = 30000000 / 3 = 10000000元 = 1000 (万元)。</p>
+                        <p>NCF0 = -3000 (万元)。</p>
+                        <p>NCF1 = 1000 + 1000 = 2000 (万元)。</p>
+                        <p>NCF2 = 1000 × (1 + 20%) + 1000 = 2200 (万元)。</p>
+                        <p>NCF3 = 1000 × (1 + 20%) × (1 + 20%) + 1000 = 2440 (万元)。</p>
+                        <p>净现值 = -3000 + 2000/(1+8%) + 2200/(1+8%)^2 + 2440/(1+8%)^3 ≈ 2674.87 (万元)。</p>
+                        <p>现值指数 = (2674.87 + 3000) / 3000 ≈ 1.89。</p>
+                        <p><strong>(2)计算B方案原始投资额、第一到第四年的现金净流量以及第五年的现金净流量、净现值。</strong></p>
+                        <p>原始投资额 = 5000 + 500 = 5500 (万元)。</p>
+                        <p>折旧 = 5000 / 5 = 1000 (万元)。</p>
+                        <p>NCF1-4 = (3500 - 800) × (1 - 25%) + 1000 × 25% = 2275 (万元)。</p>
+                        <p>NCF5 = 2275 + 500 = 2775 (万元)。</p>
+                        <p>净现值 = -5500 + 2275 × (P/A, 8%, 4) + 2775 × (P/F, 8%, 5) ≈ 3923.69 (万元)。</p>
+                        <p><strong>(3)分别计算两个方案的年金净流量，判断选择哪个方案。</strong></p>
+                        <p>A方案年金净流量 = 2674.87 / (P/A, 8%, 3) = 2674.87 / 2.5771 ≈ 1037.94 (万元)。</p>
+                        <p>B方案年金净流量 = 3923.69 / (P/A, 8%, 5) = 3923.69 / 3.9927 ≈ 982.72 (万元)。</p>
+                        <p>由于A方案的年金净流量大于B方案，故选择A方案。</p>
+                        <p><strong>(4)计算可转换债券在发行当年比一般债券节约的利息支出、可转换债券的转换比率。</strong></p>
+                        <p>节约的利息 = 3000 × (5% - 1%) = 120 (万元)。</p>
+                        <p>转换比率 = 100 / 20 = 5。</p>
+                    `
+                },
+                '2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 (本小题13分)</h4>
+                        <p>甲公司采用杜邦分析法进行绩效评价，并通过因素分析法寻求绩效改进思路。有关资料如下：</p>
+                        <p><strong>资料一：</strong>公司2020年产品销量为90000件，单价为200元/件、净利润为5400000元。</p>
+                        <p><strong>资料二：</strong>2020年公司和行业的财务指标如下表所示。</p>
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">财务指标</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">甲公司</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">行业平均水平</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">营业净利率</td><td class="px-6 py-4 whitespace-nowrap">?</td><td class="px-6 py-4 whitespace-nowrap">25%</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">总资产周转率</td><td class="px-6 py-4 whitespace-nowrap">?</td><td class="px-6 py-4 whitespace-nowrap">0.5</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">资产负债率</td><td class="px-6 py-4 whitespace-nowrap">60%</td><td class="px-6 py-4 whitespace-nowrap">?</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">净资产收益率</td><td class="px-6 py-4 whitespace-nowrap">15%</td><td class="px-6 py-4 whitespace-nowrap">25%</td></tr>
+                            </tbody>
+                        </table>
+                        <p><strong>资料三：</strong>公司将净资产收益率指标依次分解为营业净利率、总资产周转率和权益乘数三个因素，利用因素分析法对公司净资产收益率与行业平均水平的差异进行分析。</p>
+                        <p><strong>资料四：</strong>经测算，公司产品需求价格弹性系数为-3。为缩小净资产收益率与行业平均水平的差距，公司决定在2021年将产品价格降低10%，预计销售量与销售额都将增加。鉴于部分资产、负债与销售额存在稳定的百分比关系，预计2021年资产增加额和负债增加额分别为当年销售额的18%和8%。</p>
+                        <p><strong>资料五：</strong>预计公司在2021年的销售净利率(即营业净利率)为22%，利润留存率为30%。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 根据资料一和资料二，计算甲公司2020年的下列指标：①营业净利率；②权益乘数；③总资产周转率。</p>
+                        <p>(2) 根据资料二，计算行业平均水平的权益乘数和资产负债率。</p>
+                        <p>(3) 根据资料一、资料二和资料三，采用差额分析法分别计算三个因素对甲公司净资产收益率与行业平均水平的差异的影响数，并指出造成该差异的最主要影响因素。</p>
+                        <p>(4) 根据资料四及上述有关信息，计算：①2021年的销售额增长百分比；②2021年的总资产周转率，并判断公司资产运营效率是否改善。</p>
+                        <p>(5) 根据资料四、资料五及上述有关信息，利用销售百分比法测算公司2021年的外部融资需求量。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 答案与解析</h4>
+                        <p><strong>(1)计算甲公司2020年的下列指标：</strong></p>
+                        <p>① 营业净利率 = 净利润 / 营业收入 × 100% = 5400000 / (90000 × 200) × 100% = 30%。</p>
+                        <p>② 权益乘数 = 1 / (1 - 资产负债率) = 1 / (1 - 60%) = 2.5。</p>
+                        <p>③ 总资产周转率 = 净资产收益率 / (营业净利率 × 权益乘数) = 15% / (30% × 2.5) = 0.2。</p>
+                        <p><strong>(2)计算行业平均水平的权益乘数和资产负债率。</strong></p>
+                        <p>行业平均权益乘数 = 净资产收益率 / (营业净利率 × 总资产周转率) = 25% / (25% × 0.5) = 2。</p>
+                        <p>行业平均资产负债率 = 1 - 1 / 权益乘数 = 1 - 1/2 = 50%。</p>
+                        <p><strong>(3)计算三个因素对甲公司净资产收益率与行业平均水平的差异的影响数，并指出造成该差异的最主要影响因素。</strong></p>
+                        <p>净资产收益率差异 = 15% - 25% = -10%。</p>
+                        <p>① 营业净利率的影响 = (30% - 25%) × 0.5 × 2 = 0.05。</p>
+                        <p>② 总资产周转率的影响 = 30% × (0.2 - 0.5) × 2 = -0.18。</p>
+                        <p>③ 权益乘数的影响 = 30% × 0.2 × (2.5 - 2) = 0.03。</p>
+                        <p>造成差异的最主要影响因素是总资产周转率下降（影响数为-0.18）。</p>
+                        <p><strong>(4)计算2021年的销售额增长百分比；2021年的总资产周转率，并判断公司资产运营效率是否改善。</strong></p>
+                        <p>① 销售量变动率 = -3 × (-10%) = 30%。</p>
+                        <p>2021年销售额 = 200 × (1 - 10%) × 90000 × (1 + 30%) = 21060000 (元)。</p>
+                        <p>2021年销售额增长百分比 = (21060000 - 18000000) / 18000000 = 17%。</p>
+                        <p>② 2020年平均总资产 = 18000000 / 0.2 = 90000000 (元)。</p>
+                        <p>2021年总资产 = 90000000 + 21060000 × 18% = 93790800 (元)。</p>
+                        <p>2021年总资产周转率 = 21060000 / 93790800 ≈ 0.2245 (次)。</p>
+                        <p>相比2020年的0.2次有所提高，因此公司资产运营效率得到改善。</p>
+                        <p><strong>(5)利用销售百分比法测算公司2021年的外部融资需求量。</strong></p>
+                        <p>外部融资需求量 = 资产增加额 - 负债增加额 - 留存收益增加额。</p>
+                        <p>资产增加额 = 21060000 × 18% = 3790800 (元)。</p>
+                        <p>负债增加额 = 21060000 × 8% = 1684800 (元)。</p>
+                        <p>留存收益增加额 = 21060000 × 22% × 30% = 1390920 (元)。</p>
+                        <p>外部融资需求 = 3790800 - 1684800 - 1390920 = 715080 (元)。</p>
+                    `
+                },
+            },
+            '2022': {
+                '1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 (本小题12分)</h4>
+                        <p>甲公司为上市公司，适用的企业所得税税率为25%，相关资料如下：</p>
+                        <p><strong>资料一：</strong>甲公司2020年末的普通股股数为6000万股，2021年3月31日，经公司股东会决议，以2020年末公司普通股股数为基础，向全体股东每10股送红股2股，2021年9月30日增发普通股300万股。除以上情况外，公司2021年度没有发生其他股份变动事宜。</p>
+                        <p><strong>资料二：</strong>甲公司2021年平均资产总额为80000万元，平均负债总额为20000万元，净利润为12000万元，公司2021年度股利支付率为50%，并假设在2021年末以现金形式分配给股东。</p>
+                        <p><strong>资料三：</strong>2022年初某投资者拟购买甲公司股票，甲公司股票的市场价格为10元/股，预计未来两年的每股股利均为1元，第三年起每年的股利增长率保持6%不变，甲公司β系数为1.5，当前无风险收益率为4%，市场组合收益率为12%，公司采用资本资产定价模型计算资本成本率，即投资者要求达到的必要收益率。</p>
+                        <p><strong>资料四：</strong>复利现值系数表及年金现值系数表如下。</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">复利现值系数表</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">14%</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">16%</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">18%</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">20%</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">期数(n)</td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">1</td><td class="px-6 py-4 whitespace-nowrap">0.8722</td><td class="px-6 py-4 whitespace-nowrap">0.8621</td><td class="px-6 py-4 whitespace-nowrap">0.8475</td><td class="px-6 py-4 whitespace-nowrap">0.8333</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">2</td><td class="px-6 py-4 whitespace-nowrap">0.7695</td><td class="px-6 py-4 whitespace-nowrap">0.7432</td><td class="px-6 py-4 whitespace-nowrap">0.7182</td><td class="px-6 py-4 whitespace-nowrap">0.6944</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">3</td><td class="px-6 py-4 whitespace-nowrap">0.6750</td><td class="px-6 py-4 whitespace-nowrap">0.6407</td><td class="px-6 py-4 whitespace-nowrap">0.6086</td><td class="px-6 py-4 whitespace-nowrap">0.5787</td></tr>
+                            </tbody>
+                        </table>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年金现值系数表</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">14%</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">16%</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">18%</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">20%</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">期数(n)</td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">1</td><td class="px-6 py-4 whitespace-nowrap">0.8772</td><td class="px-6 py-4 whitespace-nowrap">0.8621</td><td class="px-6 py-4 whitespace-nowrap">0.8475</td><td class="px-6 py-4 whitespace-nowrap">0.8333</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">2</td><td class="px-6 py-4 whitespace-nowrap">1.6467</td><td class="px-6 py-4 whitespace-nowrap">1.6052</td><td class="px-6 py-4 whitespace-nowrap">1.5656</td><td class="px-6 py-4 whitespace-nowrap">1.5278</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">3</td><td class="px-6 py-4 whitespace-nowrap">2.3216</td><td class="px-6 py-4 whitespace-nowrap">2.2459</td><td class="px-6 py-4 whitespace-nowrap">2.1743</td><td class="px-6 py-4 whitespace-nowrap">2.1065</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算甲公司的如下指标：①2021年净资产收益率；②2021年支付的现金股利。</p>
+                        <p>(2) 计算甲公司的如下指标：①2021年基本每股收益；②2021年每股股利。</p>
+                        <p>(3) 基于资本定价模型，计算2022年初的如下指标：①市场组合的风险收益率；②甲公司股票的资本成本率；③甲公司股票的每股价值，并判断投资者是否应该购买甲公司股票。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 答案与解析</h4>
+                        <p><strong>(1)计算甲公司的如下指标：</strong></p>
+                        <p>① 2021年净资产收益率 = 净利润 / (平均资产总额 - 平均负债总额) × 100% = 12000 / (80000 - 20000) × 100% = 20%。</p>
+                        <p>② 2021年支付的现金股利 = 净利润 × 股利支付率 = 12000 × 50% = 6000 (万元)。</p>
+                        <p><strong>(2)计算甲公司的如下指标：</strong></p>
+                        <p>① 2021年基本每股收益 = 净利润 / (2021年初发行在外的普通股股数 + 2021年送股股数 + 2021年增发普通股股数 × 发行在外的时间权重)</p>
+                        <p>= 12000 / (6000 + 6000 × 2/10 + 300 × 3/12) ≈ 1.65 (元/股)。</p>
+                        <p>② 2021年每股股利 = 2021年支付的股利 / 2021年末发行在外的普通股股数</p>
+                        <p>= 6000 / (6000 + 6000 × 2/10 + 300) ≈ 0.8 (元/股)。</p>
+                        <p><strong>(3)基于资本定价模型，计算2022年初的如下指标：</strong></p>
+                        <p>① 市场组合的风险收益率 = 市场组合收益率 - 无风险收益率 = 12% - 4% = 8%。</p>
+                        <p>② 甲公司股票的资本成本率 = 无风险收益率 + β系数 × 市场组合的风险收益率 = 4% + 1.5 × 8% = 16%。</p>
+                        <p>③ 甲公司股票的每股价值 = 1 × (P/A, 16%, 2) + [1 × (1 + 6%)] / (16% - 6%) × (P/F, 16%, 2)</p>
+                        <p>= 1 × 1.6052 + [1 × 1.06] / 0.1 × 0.7432 ≈ 9.48 (元/股)。</p>
+                        <p>甲公司股票的每股价值9.48元低于每股价格10元，不应购买。</p>
+                    `
+                },
+                '2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 (本小题13分)</h4>
+                        <p>甲公司是一家制造企业，下设一个M分厂，专营一条特种零配件生产线，有关资料如下：</p>
+                        <p><strong>资料一：</strong>至2020年末，M分厂的生产线已使用6年，技术相对落后，公司决定由总部出资对该生产线进行更新改造，建设期为0年，相关固定资产和营运资金均于更新改造时一次性投入，且垫支的营运资金在生产线使用期满时一次性收回。在2020年末做出更新改造投资决策时，有关资本支出预算和其他资料如下表所示：</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">旧生产线</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">新生产线</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">原价</td><td class="px-6 py-4 whitespace-nowrap">7000万元</td><td class="px-6 py-4 whitespace-nowrap">8000万元</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">当前变现价值</td><td class="px-6 py-4 whitespace-nowrap">2300万元</td><td class="px-6 py-4 whitespace-nowrap">8000万元</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">税法残值 (预计报废残值)</td><td class="px-6 py-4 whitespace-nowrap">200万元</td><td class="px-6 py-4 whitespace-nowrap">400万元</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">使用年限 (会计与税法一致)</td><td class="px-6 py-4 whitespace-nowrap">10年</td><td class="px-6 py-4 whitespace-nowrap">8年</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">尚可使用年限</td><td class="px-6 py-4 whitespace-nowrap">4年</td><td class="px-6 py-4 whitespace-nowrap">8年</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">垫支营运资金</td><td class="px-6 py-4 whitespace-nowrap">300万元</td><td class="px-6 py-4 whitespace-nowrap">600万元</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">每年折旧费 (会计与税法一致)</td><td class="px-6 py-4 whitespace-nowrap">680万元</td><td class="px-6 py-4 whitespace-nowrap">950万元</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">每年税后营业利润</td><td class="px-6 py-4 whitespace-nowrap">160万元</td><td class="px-6 py-4 whitespace-nowrap">1300万元</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4"><strong>资料二：</strong>M分厂适用的企业所得税税率为25%，生产线更新决策方案的折现率为12%，有关货币时间价值系数如下：</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年度(m)</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">1</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">2</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">3</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">4</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">(P/F, 12%, m)</td><td class="px-6 py-4 whitespace-nowrap">0.8929</td><td class="px-6 py-4 whitespace-nowrap">0.7972</td><td class="px-6 py-4 whitespace-nowrap">0.7118</td><td class="px-6 py-4 whitespace-nowrap">0.6355</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">(P/A, 12%, m)</td><td class="px-6 py-4 whitespace-nowrap">0.8929</td><td class="px-6 py-4 whitespace-nowrap">1.6901</td><td class="px-6 py-4 whitespace-nowrap">2.4018</td><td class="px-6 py-4 whitespace-nowrap">3.0373</td></tr>
+                            </tbody>
+                        </table>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年度(m)</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">5</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">6</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">7</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">8</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">(P/F, 12%, m)</td><td class="px-6 py-4 whitespace-nowrap">0.5674</td><td class="px-6 py-4 whitespace-nowrap">0.5066</td><td class="px-6 py-4 whitespace-nowrap">0.4523</td><td class="px-6 py-4 whitespace-nowrap">0.4039</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">(P/A, 12%, m)</td><td class="px-6 py-4 whitespace-nowrap">3.6048</td><td class="px-6 py-4 whitespace-nowrap">4.1114</td><td class="px-6 py-4 whitespace-nowrap">4.5638</td><td class="px-6 py-4 whitespace-nowrap">4.9676</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4"><strong>资料三：</strong>新生产线于2021年初正式投入运营，甲公司将M分厂作为利润中心进行绩效评价，该分厂不能自主决定固定资产的处置及其折旧问题，2021年M分厂的实际经营数据(与上述资本支出预算数据不同)如下：销售收入为4400万元，付现成本为1700万元(其中变动成本为1320万元，固定成本为380万元)，付现成本均属于M分厂负责人可控成本，非付现成本仅包括新生产线的折旧费950万元，假定对M分厂进行业绩考核时不考虑利息、所得税等其他因素。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算如果继续使用旧生产线的下列指标(要求考虑所得税的影响)：①初始(2020年末)现金净流量；②第2年的营业现金净流量；③第4年的现金净流量；④净现值。</p>
+                        <p>(2) 计算新生产线方案的下列指标(要求考虑所得税的影响)：①初始现金净流量；②第1-7年每年营业现金净流量；③第8年的现金净流量；④净现值；⑤年金净流量。</p>
+                        <p>(3) 计算2021年M分厂的下列绩效考核指标：①边际贡献；②可控边际贡献；③部门边际贡献。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 答案与解析</h4>
+                        <p><strong>(1)计算如果继续使用旧生产线的下列指标(要求考虑所得税的影响)。</strong></p>
+                        <p>① 初始(2020年末)现金净流量 = -(丧失的旧设备变现价值) + 旧设备变现损失抵税 - 垫支营运资金</p>
+                        <p>旧设备账面价值 = 7000 - 680 × 6 = 2920 (万元)。</p>
+                        <p>变现损失 = 2920 - 2300 = 620 (万元)。</p>
+                        <p>变现损失抵税 = 620 × 25% = 155 (万元)。</p>
+                        <p>初始现金净流量 = -2300 + 155 - 300 = -2445 (万元)。</p>
+                        <p>② 旧生产线每年营业现金净流量 = 税后营业利润 + 非付现成本 = 160 + 680 = 840 (万元)。第2年的营业现金净流量为840万元。</p>
+                        <p>③ 第4年的现金净流量 = 年营业现金净流量 + 收回营运资金垫支 + 设备残值变现收入</p>
+                        <p>= 840 + 300 + 200 = 1340 (万元)。</p>
+                        <p>④ 净现值 = -2445 + 840 × (P/A, 12%, 3) + 1340 × (P/F, 12%, 4) ≈ 114.08 (万元)。</p>
+                        <p><strong>(2)计算新生产线方案的下列指标(要求考虑所得税的影响)。</strong></p>
+                        <p>① 初始现金净流量 = -(设备原值 + 垫支营运资金) = -(8000 + 600) = -8600 (万元)。</p>
+                        <p>② 第1-7年每年营业现金净流量 = 税后营业利润 + 非付现成本 = 1300 + 950 = 2250 (万元)。</p>
+                        <p>③ 第8年的现金净流量 = 年营业现金净流量 + 垫支营运资金收回 + 设备残值变现收入 = 2250 + 600 + 400 = 3250 (万元)。</p>
+                        <p>④ 净现值 = -8600 + 2250 × (P/A, 12%, 7) + 3250 × (P/F, 12%, 8) ≈ 2981.23 (万元)。</p>
+                        <p>⑤ 年金净流量 = 2981.23 / (P/A, 12%, 8) = 2981.23 / 4.9676 ≈ 600.13 (万元)。</p>
+                        <p><strong>(3)计算2021年M分厂的下列绩效考核指标。</strong></p>
+                        <p>① 边际贡献 = 销售收入 - 变动成本 = 4400 - 1320 = 3080 (万元)。</p>
+                        <p>② 可控边际贡献 = 边际贡献 - 可控固定成本 = 3080 - 380 = 2700 (万元)。</p>
+                        <p>③ 部门边际贡献 = 可控边际贡献 - 不可控固定成本 = 2700 - 950 = 1750 (万元)。</p>
+                    `
+                },
+            },
+            '2023': {
+                '1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 (本小题12分)</h4>
+                        <p>甲公司是一家上市公司，全部股东权益均归属于普通股股东。有关资料如下：</p>
+                        <p><strong>(1)</strong> 2022年初公司发行在外的普通股股数为8000万股(每股面值1元)。2022年3月31日分配2021年度的利润，分配政策为向全体股东每10股送红股2股，每股股利按面值计算。送股前公司的股本为8000万元，未分配利润为16000万元。2022年6月30日公司增发普通股1000万股。除上述事项外，2022年度公司没有其他股份变动。</p>
+                        <p><strong>(2)</strong> 2022年初公司的股东权益为50000万元，本年营业收入200000万元，净利润为10000万元，年末资产负债表(简表)如下表所示(单位：万元)：</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">资产</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年末余额</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">负债和股东权益</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年末余额</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">货币资金</td><td class="px-6 py-4 whitespace-nowrap">4000</td><td class="px-6 py-4 whitespace-nowrap">流动负债合计</td><td class="px-6 py-4 whitespace-nowrap">20000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">应收账款</td><td class="px-6 py-4 whitespace-nowrap">16000</td><td class="px-6 py-4 whitespace-nowrap">非流动负债合计</td><td class="px-6 py-4 whitespace-nowrap">20000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">存货</td><td class="px-6 py-4 whitespace-nowrap">10000</td><td class="px-6 py-4 whitespace-nowrap">负债合计</td><td class="px-6 py-4 whitespace-nowrap">40000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">流动资产合计</td><td class="px-6 py-4 whitespace-nowrap">30000</td><td class="px-6 py-4 whitespace-nowrap">股东权益合计</td><td class="px-6 py-4 whitespace-nowrap">60000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">非流动资产合计</td><td class="px-6 py-4 whitespace-nowrap">70000</td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">资产合计</td><td class="px-6 py-4 whitespace-nowrap">100000</td><td class="px-6 py-4 whitespace-nowrap">负债和股东权益合计</td><td class="px-6 py-4 whitespace-nowrap">100000</td></tr>
+                            </tbody>
+                        </table>
+                        <p><strong>(3)</strong> 2023年1月31日，公司按1：2的比例进行股票分割。分割前公司的股本为10600万元。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算2022年3月31日送股后公司的股本和未分配利润。②计算2022年12月31日公司发行在外的普通股股数。</p>
+                        <p>(2) 计算2022年末公司的如下指标：①流动比率；②权益乘数。</p>
+                        <p>(3) 计算2022年度公司的如下指标：①营业净利率；②净资产收益率；③基本每股收益。</p>
+                        <p>(4) 计算2023年1月31日股票分割后的如下指标：①每股面值；②公司发行在外的普通股股数；③股本。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 答案与解析</h4>
+                        <p><strong>(1)计算2022年3月31日送股后公司的股本和未分配利润。②计算2022年12月31日公司发行在外的普通股股数。</strong></p>
+                        <p>① 送股数 = 8000 / 10 × 2 = 1600 (万股)。</p>
+                        <p>送股后公司的股本 = 8000 + 1600 = 9600 (万元)。</p>
+                        <p>送股后公司的未分配利润 = 16000 - 1600 = 14400 (万元)。</p>
+                        <p>② 2022年12月31日公司发行在外的普通股股数 = 8000 + 1600 + 1000 = 10600 (万股)。</p>
+                        <p><strong>(2)计算2022年末公司的如下指标：</strong></p>
+                        <p>① 流动比率 = 流动资产 / 流动负债 = 30000 / 20000 = 1.5。</p>
+                        <p>② 权益乘数 = 资产总额 / 所有者权益 = 100000 / 60000 ≈ 1.67。</p>
+                        <p><strong>(3)计算2022年度公司的如下指标：</strong></p>
+                        <p>① 营业净利率 = 净利润 / 营业收入 × 100% = 10000 / 200000 × 100% = 5%。</p>
+                        <p>② 净资产收益率 = 净利润 / 平均所有者权益 × 100% = 10000 / [(50000 + 60000) / 2] × 100% ≈ 18.18%。</p>
+                        <p>③ 基本每股收益 = 净利润 / 发行在外的普通股加权平均数 = 10000 / (8000 + 1600 + 1000 × 6/12) ≈ 0.99 (元/股)。</p>
+                        <p><strong>(4)计算2023年1月31日股票分割后的如下指标：</strong></p>
+                        <p>① 每股面值 = 1 / 2 = 0.5 (元)。</p>
+                        <p>② 公司发行在外的普通股股数 = 10600 × 2 = 21200 (万股)。</p>
+                        <p>③ 股本 = 10600 (万元)。</p>
+                    `
+                },
+                '2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 (本小题13分)</h4>
+                        <p>甲公司是一家上市公司，企业所得税税率为25%，有关资料如下：</p>
+                        <p><strong>(1)</strong> 2022年末公司资本结构为：债务资本的市场价值为16000万元，资本成本率为6%，普通股的市场价值为20000万元(每股价格为5元，股数为4000万股)。2022年公司的现金股利为每股0.2元(D0)，预期每年股利增长率为10%。</p>
+                        <p><strong>(2)</strong> 为应对市场需求的不断上涨，2023年初公司拟购置新的生产线，有A、B两种投资方案可供选择，公司对新生产线要求的最低投资收益率为12%。</p>
+                        <p>A方案：生产线购置成本为7000万元，于购入时一次性支付，生产线购入后可立即投入使用，预计可使用5年，按直线法计提折旧，预计净残值为700万元，会计处理与税法对该生产线使用年限、折旧方法以及净残值的规定一致。生产线投产时需垫支营运资金1000万元，运营期满时全部收回，投产后每年新增营业收入12000万元，每年新增付现成本8000万元。</p>
+                        <p>B方案：生产线购置成本为10000万元，预计可使用8年，经测算，B方案的年金净流量为1204.56万元。</p>
+                        <p><strong>(3)</strong> 公司购置生产线所需资金中有6000万元需从外部筹措。有以下两种方案：</p>
+                        <p>方案一：增发普通股，发行价格为4.8元/股。</p>
+                        <p>方案二：平价发行债券，债券年利率为9%，每年年末付息一次，到期一次还本。不考虑筹资费用，筹资前公司年利息费用为1280万元。筹资后预计年息税前利润为4500万元。</p>
+                        <p>有关货币时间价值系数为(P/F, 12%, 5)=0.5674; (P/A, 12%, 4)=3.0373; (P/A, 12%, 5)=3.6048。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算2022年末公司的如下指标：①普通股资本成本率；②加权平均资本成本率(按市场价值权数计算)。</p>
+                        <p>(2) 计算A方案的如下指标：①第0年现金净流量；②第1年现金净流量；③第5年现金净流量；④净现值。</p>
+                        <p>(3) 计算A方案的年金净流量，并据此判断公司应选择哪种方案，并说明理由。</p>
+                        <p>(4) 计算筹资方案一和筹资方案二的每股收益无差别点(以息税前利润表示)及每股收益无差别点的每股收益，据此判断应选择哪种筹资方案？</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 答案与解析</h4>
+                        <p><strong>(1)计算2022年末公司的如下指标：</strong></p>
+                        <p>① 普通股资本成本率 Rs = D1/P0 + g = 0.2 × (1 + 10%) / 5 + 10% = 14.4%。</p>
+                        <p>② 加权平均资本成本率 = 6% × [16000 / (16000 + 20000)] + 14.4% × [20000 / (16000 + 20000)] ≈ 10.67%。</p>
+                        <p><strong>(2)计算A方案的如下指标：</strong></p>
+                        <p>① 第0年现金净流量 = -7000 - 1000 = -8000 (万元)。</p>
+                        <p>② 第1年现金净流量 = (12000 - 8000) × (1 - 25%) + (7000 - 700) / 5 × 25% = 3000 + 315 = 3315 (万元)。</p>
+                        <p>③ 第5年现金净流量 = 3315 + 1000 + 700 = 5015 (万元)。</p>
+                        <p>④ 净现值 = -8000 + 3315 × (P/A, 12%, 4) + 5015 × (P/F, 12%, 5) ≈ 4914.16 (万元)。</p>
+                        <p><strong>(3)计算A方案的年金净流量，并据此判断公司应选择哪种方案，并说明理由。</strong></p>
+                        <p>A方案的年金净流量 = 4914.16 / (P/A, 12%, 5) = 4914.16 / 3.6048 ≈ 1363.23 (万元)。</p>
+                        <p>因为A方案的年金净流量（1363.23万元）大于B方案的年金净流量（1204.56万元），所以应选择A方案。</p>
+                        <p><strong>(4)计算每股收益无差别点，判断应选择哪种筹资方案？</strong></p>
+                        <p>方案一增发普通股数 = 6000 / 4.8 = 1250 (万股)。</p>
+                        <p>方案二新增债务利息 = 6000 × 9% = 540 (万元)。</p>
+                        <p>每股收益无差别点公式：</p>
+                        <p>[(EBIT - 1280) × (1 - 25%)] / (4000 + 1250) = [(EBIT - 1280 - 540) × (1 - 25%)] / 4000</p>
+                        <p>解得：EBIT = 3548 (万元)。</p>
+                        <p>因为公司预计年息税前利润为4500万元，大于每股收益无差别点3548万元，所以应选择高财务杠杆的方案二（债券筹资）。</p>
+                    `
+                },
+            },
+            '2024': {
+                '1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 (本小题12分)</h4>
+                        <p>甲公司是一家传统制造业股份有限公司，企业所得税税率为25%。</p>
+                        <p><strong>(1)</strong> 2023年度甲公司营业收入为21000万元，净利润为260万元。</p>
+                        <p><strong>(2)</strong> 2023年末甲公司的个别资本成本如下：长期借款资本成本为3.6%，应付债券资本成本为6.4%，股东权益资本成本为9%。</p>
+                        <p><strong>(3)</strong> 甲公司计划在2024年初投资一个新产业项目，预计该项目资金来源中负债与权益比为2/3。其中债务资金来源为长期借款，年利率为6%，无筹资费用。鉴于该项目风险与甲公司当前资产的平均风险显著不同，甲公司选取该产业领域的D公司作为可比公司，运用可比公司法估计新产业项目的资本成本。D公司的负债与权益比为3/1，企业所得税税率为25%。根据市场交易数据估计的β值为1.95，当前无风险收益率为4%，市场组合的平均收益率为10%。</p>
+                        <p><strong>(4)</strong> 甲公司对其投资的新产业项目采用内含收益率法判断其财务可行性，经测算，折现率为8%时，净现值为500万元；折现率为10%时，净现值为-300万元。</p>
+                        <p><strong>(5)</strong> 2023年末甲公司的资产负债表(简表)如下所示：</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">资产</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年末余额</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年初余额</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">负债和股东权益</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年末余额</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">年初余额</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">流动资产合计</td><td class="px-6 py-4 whitespace-nowrap">6000</td><td class="px-6 py-4 whitespace-nowrap">5000</td><td class="px-6 py-4 whitespace-nowrap">流动负债合计</td><td class="px-6 py-4 whitespace-nowrap">4000</td><td class="px-6 py-4 whitespace-nowrap">3000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">非流动资产合计</td><td class="px-6 py-4 whitespace-nowrap">10000</td><td class="px-6 py-4 whitespace-nowrap">7000</td><td class="px-6 py-4 whitespace-nowrap">非流动负债合计</td><td class="px-6 py-4 whitespace-nowrap">8000</td><td class="px-6 py-4 whitespace-nowrap">6500</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap">其中：长期借款</td><td class="px-6 py-4 whitespace-nowrap">2000</td><td class="px-6 py-4 whitespace-nowrap">500</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap">应付债券</td><td class="px-6 py-4 whitespace-nowrap">6000</td><td class="px-6 py-4 whitespace-nowrap">6000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap">负债合计</td><td class="px-6 py-4 whitespace-nowrap">12000</td><td class="px-6 py-4 whitespace-nowrap">9500</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap"></td><td class="px-6 py-4 whitespace-nowrap">股东权益合计</td><td class="px-6 py-4 whitespace-nowrap">4000</td><td class="px-6 py-4 whitespace-nowrap">2500</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">资产总计</td><td class="px-6 py-4 whitespace-nowrap">16000</td><td class="px-6 py-4 whitespace-nowrap">12000</td><td class="px-6 py-4 whitespace-nowrap">负债和股东权益合计</td><td class="px-6 py-4 whitespace-nowrap">16000</td><td class="px-6 py-4 whitespace-nowrap">12000</td></tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算甲公司2023年的如下指标：①年末流动比率；②年末权益乘数；③净资产收益率；④总资产周转率。</p>
+                        <p>(2) 以2023年末的账面价值为权重，计算甲公司的平均资本成本(仅考虑长期资本)，判断可否将此作为新产业项目所要求达到的最低投资收益率，并说明理由。</p>
+                        <p>(3) 根据资料(3)计算如下指标：①可比公司不含负债的β值；②新产业项目含有负债的β值；③新产业项目的股东权益资本成本(基于资本资产定价模型)；④新产业项目的综合资本成本。</p>
+                        <p>(4) 采用插值法计算新产业项目的内含收益率，判断该新项目是否具有财务可行性，并说明理由。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 答案与解析</h4>
+                        <p><strong>(1)计算甲公司2023年的如下指标：</strong></p>
+                        <p>① 年末流动比率 = 流动资产合计 / 流动负债合计 = 6000 / 4000 = 1.50。</p>
+                        <p>② 年末权益乘数 = 资产总计 / 股东权益合计 = 16000 / 4000 = 4。</p>
+                        <p>③ 净资产收益率 = 净利润 / 平均所有者权益 = 260 / [(4000 + 2500) / 2] × 100% ≈ 8%。</p>
+                        <p>④ 总资产周转率 = 营业收入 / 平均总资产 = 21000 / [(16000 + 12000) / 2] = 1.50 (次)。</p>
+                        <p><strong>(2)计算甲公司的平均资本成本(仅考虑长期资本)，判断可否将此作为新产业项目所要求达到的最低投资收益率，并说明理由。</strong></p>
+                        <p>平均资本成本 = 长期借款资本成本 × 长期借款比重 + 应付债券资本成本 × 应付债券比重 + 股东权益资本成本 × 股东权益比重</p>
+                        <p>= 3.6% × [2000 / (2000 + 6000 + 4000)] + 6.4% × [6000 / (2000 + 6000 + 4000)] + 9% × [4000 / (2000 + 6000 + 4000)] = 6.8%。</p>
+                        <p>理由：不可以将此作为新产业项目所要求的最低投资收益率。因为新产业项目的风险与甲公司当前资产的平均风险显著不同，资本结构也不相同。</p>
+                        <p><strong>(3)根据资料(3)计算如下指标：</strong></p>
+                        <p>① 可比公司不含负债的β值 = 1.95 / [1 + (1 - 25%) × 3/1] = 0.6。</p>
+                        <p>② 新产业项目含有负债的β值 = 0.6 × [1 + (1 - 25%) × 2/3] = 0.9。</p>
+                        <p>③ 新产业项目的股东权益资本成本 = 4% + 0.9 × (10% - 4%) = 9.4%。</p>
+                        <p>④ 新产业项目的综合资本成本 = 9.4% × [3 / (2 + 3)] + 6% × (1 - 25%) × [2 / (2 + 3)] = 7.44%。</p>
+                        <p><strong>(4)采用插值法计算新产业项目的内含收益率，判断该新项目是否具有财务可行性，并说明理由。</strong></p>
+                        <p>设内含收益率为 i，则有：</p>
+                        <p>(i - 8%) / (10% - 8%) = (0 - 500) / (-300 - 500)</p>
+                        <p>解得：i = 9.25%。</p>
+                        <p>该新项目具有财务可行性，因为新项目内含收益率（9.25%）大于新项目的综合资本成本（7.44%）。</p>
+                    `
+                },
+                '2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 (本小题13分)</h4>
+                        <p>甲是一家上市公司，企业所得税税率为25%，为增加产能，计划于2024年初购置新设备。</p>
+                        <p><strong>(1)</strong> 有关货币时间价值系数如下：</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">期数(n)</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">1</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">2</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">6</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">7</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">8</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">(P/F, 10%, n)</td><td class="px-6 py-4 whitespace-nowrap">0.9091</td><td class="px-6 py-4 whitespace-nowrap">0.8264</td><td class="px-6 py-4 whitespace-nowrap">0.5645</td><td class="px-6 py-4 whitespace-nowrap">0.5132</td><td class="px-6 py-4 whitespace-nowrap">0.4665</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">(P/A, 10%, n)</td><td class="px-6 py-4 whitespace-nowrap">0.9091</td><td class="px-6 py-4 whitespace-nowrap">1.7355</td><td class="px-6 py-4 whitespace-nowrap">4.3553</td><td class="px-6 py-4 whitespace-nowrap">4.8684</td><td class="px-6 py-4 whitespace-nowrap">5.3349</td></tr>
+                            </tbody>
+                        </table>
+                        <p><strong>(2)</strong> 对于新设备投资，公司要求的最低投资收益率为10%，公司提出如下两个方案：</p>
+                        <p>A方案：从国内购买新设备，购置成本为6000万元，分别于2024年初和2025年初各支付3000万元。新设备于2024年初购入后立即投入使用。预计使用年限8年，新设备开始使用时需垫支营运资金600万元，在设备使用期满时收回，新设备投入使用后每年带来营业收入2500万元，每年发生付现成本1000万元，采用直线法计提折旧，预计净残值为400万元，相关处理与税法保持一致。</p>
+                        <p>B方案：从国外购买新设备，预计使用年限为6年。经测算，B方案的净现值为680万元。</p>
+                        <p><strong>(3)</strong> 为满足购买新设备的资金需求，现有两种筹资方式可供选择，假设均无筹资费用，一是向银行借款，期限为10年，年利率为8%，每年年末付息一次，到期一次还本付息。二是发行普通股，每股发行价是10元，公司于2023年末发放的现金股利为每股0.6元，预计股利年增长率为4%。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 计算A方案的如下指标：①年折旧额；②原始投资额。</p>
+                        <p>(2) 计算A方案的如下指标：①第0年(投资起点)的现金净流量；②第1年的现金净流量；③第2-7年每年的现金净流量；④第8年的现金净流量。</p>
+                        <p>(3) 计算A方案的如下指标：①净现值；②年金净流量；③静态回收期。</p>
+                        <p>(4) 判断甲公司应采用A方案还是B方案，并说明理由。</p>
+                        <p>(5) 计算两种筹资方式的如下指标：①银行借款的资本成本；②普通股的资本成本。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 答案与解析</h4>
+                        <p><strong>(1)计算A方案的如下指标：</strong></p>
+                        <p>① 年折旧额 = (6000 - 400) / 8 = 700 (万元)。</p>
+                        <p>② 原始投资额 = 6000 + 600 = 6600 (万元)。</p>
+                        <p><strong>(2)计算A方案的如下指标：</strong></p>
+                        <p>① 第0年(投资起点)的现金净流量 = -3000 - 600 = -3600 (万元)。</p>
+                        <p>② 第1年的现金净流量 = -3000 + (2500 - 1000) × (1 - 25%) + 700 × 25% = -3000 + 1125 + 175 = -1700 (万元)。</p>
+                        <p>③ 第2-7年每年的现金净流量 = (2500 - 1000) × (1 - 25%) + 700 × 25% = 1125 + 175 = 1300 (万元)。</p>
+                        <p>④ 第8年的现金净流量 = 1300 + 400 + 600 = 2300 (万元)。</p>
+                        <p><strong>(3)计算A方案的如下指标：</strong></p>
+                        <p>① 净现值 = -3600 - 1700 × (P/F, 10%, 1) + 1300 × (P/A, 10%, 6) × (P/F, 10%, 1) + 2300 × (P/F, 10%, 8)</p>
+                        <p>注意：由于第1年有-1700万元的净流量，所以不能用(P/A, 10%, 7)来计算。应将第2-7年的净流量单独计算。但题目表格并未提供(P/A, 10%, 6)×(P/F, 10%, 1)这个组合，我们可以将所有现金流单独折现求和。</p>
+                        <p>净现值 = -3600 - 1700 × 0.9091 + 1300 × (0.8264 + ... + 0.5132) + 2300 × 0.4665</p>
+                        <p>净现值 ≈ 1074.70 (万元)。</p>
+                        <p>② 年金净流量 = 净现值 / (P/A, 10%, 8) = 1074.70 / 5.3349 ≈ 201.45 (万元)。</p>
+                        <p>③ 静态回收期：</p>
+                        <p>第0年流出: 3600</p>
+                        <p>第1年流出: 1700</p>
+                        <p>第2年流入: 1300</p>
+                        <p>第3年流入: 1300</p>
+                        <p>第4年流入: 1300</p>
+                        <p>第5年流入: 1300</p>
+                        <p>第6年流入: 1300</p>
+                        <p>静态回收期 = 1 + (3600 + 1700 - 1300 × 4) / 1300 = 1 + 100 / 1300 ≈ 1.08 (年)。</p>
+                        <p><strong>(4)判断甲公司应采用A方案还是B方案，并说明理由。</strong></p>
+                        <p>年金净流量法适用于寿命期不同的互斥方案决策。A方案年金净流量为201.45万元，B方案年金净流量为680 / (P/A, 10%, 6) = 680 / 4.3553 ≈ 156.13万元。因为A方案的年金净流量大于B方案，故选择A方案。</p>
+                        <p><strong>(5)计算两种筹资方式的如下指标：</strong></p>
+                        <p>① 银行借款的资本成本 = 8% × (1 - 25%) = 6%。</p>
+                        <p>② 普通股的资本成本 = D1/P0 + g = 0.6 × (1 + 4%) / 10 + 4% = 10.24%。</p>
+                    `
+                },
+            },
+            '2025-1': {
+                '1': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 (本小题12分)</h4>
+                        <p>丁公司是一家处于初创阶段的科技产品生产企业，相关资料如下：</p>
+                        <p><strong>资料一：</strong>2024年丁公司部分财务数据如下表所示，适用企业所得税税率为25%。</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">金额(万元)</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">金额(万元)</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">流动资产</td><td class="px-6 py-4 whitespace-nowrap">2250</td><td class="px-6 py-4 whitespace-nowrap">营业收入</td><td class="px-6 py-4 whitespace-nowrap">5000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">非流动资产</td><td class="px-6 py-4 whitespace-nowrap">1750</td><td class="px-6 py-4 whitespace-nowrap">营业成本</td><td class="px-6 py-4 whitespace-nowrap">3500</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">流动负债</td><td class="px-6 py-4 whitespace-nowrap">500</td><td class="px-6 py-4 whitespace-nowrap">期间费用</td><td class="px-6 py-4 whitespace-nowrap">1000</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">非流动负债</td><td class="px-6 py-4 whitespace-nowrap">1000</td><td class="px-6 py-4 whitespace-nowrap">净利润</td><td class="px-6 py-4 whitespace-nowrap">250</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">所有者权益</td><td class="px-6 py-4 whitespace-nowrap">2500</td><td class="px-6 py-4 whitespace-nowrap">股利</td><td class="px-6 py-4 whitespace-nowrap">125</td></tr>
+                            </tbody>
+                        </table>
+                        <p>说明：计算中如需使用期初与期末平均数的，以期末数替代。</p>
+                        <p><strong>资料二：</strong>丁公司所在行业的相关财务指标平均水平如下：营业净利率为6%，总资产周转次数为1.2次，权益乘数为2。</p>
+                        <p><strong>资料三：</strong>假定丁公司所有的流动资产为敏感性资产，非流动资产为非敏感性资产，80%的流动负债为敏感性负债或自发性流动负债。另外，在流动资产中，波动性流动资产为250万元。</p>
+                        <p><strong>资料四：</strong>丁公司预计2025年营业收入为5600万元，营业净利率和股利支付率与2024年保持一致。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 根据资料一，计算丁公司下列指标：①营业净利率。②总资产周转率。③权益乘数。④净资产收益率。⑤利润留存率。</p>
+                        <p>(2) 根据要求(1)的计算结果和资料二，运用差额分析法(按照营业净利率、总资产周转次数、权益乘数的顺序)，说明丁公司净资产收益率与行业平均水平差异形成的原因。</p>
+                        <p>(3) 根据资料一和资料三，判断丁公司流动资产融资策略的类型。</p>
+                        <p>(4) 根据资料一、资料三和资料四，计算下列指标：①融资总需求。②预计增加的留存收益。③外部融资需求。</p>
+                        <p>(5) 根据要求(1)的结果，资料一和资料三，假设丁公司将2025年的销售增长率调整为4%，且不打算添置新的固定资产，请问丁公司是否需要外部融资。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题1 答案与解析</h4>
+                        <p><strong>(1)根据资料一，计算丁公司下列指标：</strong></p>
+                        <p>① 营业净利率 = 净利润 / 营业收入 × 100% = 250 / 5000 × 100% = 5%。</p>
+                        <p>② 总资产周转率 = 营业收入 / (流动资产 + 非流动资产) = 5000 / (2250 + 1750) = 1.25 (次)。</p>
+                        <p>③ 权益乘数 = (流动资产 + 非流动资产) / 所有者权益 = 4000 / 2500 = 1.6。</p>
+                        <p>④ 净资产收益率 = 净利润 / 所有者权益 = 250 / 2500 × 100% = 10%。</p>
+                        <p>⑤ 利润留存率 = (净利润 - 股利) / 净利润 = (250 - 125) / 250 = 50%。</p>
+                        <p><strong>(2)运用差额分析法说明丁公司净资产收益率与行业平均水平差异形成的原因。</strong></p>
+                        <p>丁公司净资产收益率 = 5% × 1.25 × 1.6 = 10%。</p>
+                        <p>行业平均净资产收益率 = 6% × 1.2 × 2 = 14.4%。</p>
+                        <p>差异总额 = 10% - 14.4% = -4.4%。</p>
+                        <p>① 营业净利率的影响 = (5% - 6%) × 1.2 × 2 = -2.4%。</p>
+                        <p>② 总资产周转率的影响 = 5% × (1.25 - 1.2) × 2 = 0.5%。</p>
+                        <p>③ 权益乘数的影响 = 5% × 1.25 × (1.6 - 2) = -2.5%。</p>
+                        <p>差异原因主要是营业净利率和权益乘数低于行业平均水平。</p>
+                        <p><strong>(3)判断丁公司流动资产融资策略的类型。</strong></p>
+                        <p>长期需求 = 非流动资产 + 永久性流动资产 = 1750 + (2250 - 250) = 3750 (万元)。</p>
+                        <p>长期供给 = 非流动负债 + 敏感性流动负债 + 所有者权益 = 1000 + 500 × 80% + 2500 = 3900 (万元)。</p>
+                        <p>因为长期供给 > 长期需求，所以公司采用的是保守型融资策略。</p>
+                        <p><strong>(4)计算下列指标：</strong></p>
+                        <p>① 融资总需求 = 资产增加额 - 负债增加额</p>
+                        <p>资产增加额 = (2250 + 1750) / 5000 × (5600 - 5000) = 480 (万元)。</p>
+                        <p>负债增加额 = 500 × 80% / 5000 × (5600 - 5000) = 48 (万元)。</p>
+                        <p>融资总需求 = 480 - 48 = 432 (万元)。</p>
+                        <p>② 预计增加的留存收益 = 250 × (5600 / 5000) × 50% = 140 (万元)。</p>
+                        <p>③ 外部融资需求 = 融资总需求 - 预计增加的留存收益 = 432 - 140 = 292 (万元)。</p>
+                        <p><strong>(5)请问丁公司是否需要外部融资。</strong></p>
+                        <p>销售收入增加额 = 5000 × 4% = 200 (万元)。</p>
+                        <p>融资总需求 = (2250 / 5000) × 200 - (500 × 80% / 5000) × 200 = 90 - 8 = 82 (万元)。</p>
+                        <p>预计增加的留存收益 = 5000 × (1 + 4%) × 5% × 50% = 130 (万元)。</p>
+                        <p>外部融资需求 = 82 - 130 = -48 (万元)。</p>
+                        <p>由于外部融资需求为负，所以不需要外部融资。</p>
+                    `
+                },
+                '2': {
+                    question: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 (本小题13分)</h4>
+                        <p>甲公司是一家从事货物仓储与运输的公司，公司正讨论如下财务计划：</p>
+                        <p><strong>资料一：</strong>甲公司拟于2025年1月1日从租赁公司融资租赁一个大型仓储货架，该货架价值为1000万元，租期为5年。租赁期满时预计净残值为100万元，归租赁公司所有。假定年利率为8%，年租赁手续费为2%，租金于每年年初支付。</p>
+                        <p><strong>资料二：</strong>甲公司现有仓库可用于储存其他公司的产品，并按储存产品的数量向对方收取费用。假定某个仓库的储存能力为12000件，当前计划储存10000件，预计与仓储相关的变动成本为200元，固定成本费用总额为800000元，要求的成本利润率必须达到20%。</p>
+                        <p><strong>资料三：</strong>甲公司在5年前购入了10辆预计使用寿命为15年的卡车用于运输业务，每辆价格为150000元，目前这些旧车还能继续使用10年时间，期末残值为0元。当前甲公司正在考虑是否要购买5辆新型卡车替代这10辆旧车，每辆新车的价格为250000元，预计使用寿命为10年，预计残值为0元。假定一辆新车的工作能力与两辆旧车完全相当，其他财务信息如下表所示：</p>
+                        <table class="min-w-full divide-y divide-gray-200 mt-4">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">项目</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">旧车</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">新车</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr><td class="px-6 py-4 whitespace-nowrap">原价(每辆)</td><td class="px-6 py-4 whitespace-nowrap">150000元</td><td class="px-6 py-4 whitespace-nowrap">250000元</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">预计使用年限(年)</td><td class="px-6 py-4 whitespace-nowrap">15</td><td class="px-6 py-4 whitespace-nowrap">10</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">已经使用年限(年)</td><td class="px-6 py-4 whitespace-nowrap">5</td><td class="px-6 py-4 whitespace-nowrap">0</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">当前变现价值(每辆)</td><td class="px-6 py-4 whitespace-nowrap">30000元</td><td class="px-6 py-4 whitespace-nowrap">250000元</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">年折旧费用(每辆)</td><td class="px-6 py-4 whitespace-nowrap">10000元</td><td class="px-6 py-4 whitespace-nowrap">25000元</td></tr>
+                                <tr><td class="px-6 py-4 whitespace-nowrap">年付现成本(合计)</td><td class="px-6 py-4 whitespace-nowrap">150000元</td><td class="px-6 py-4 whitespace-nowrap">50000元</td></tr>
+                            </tbody>
+                        </table>
+                        <p><strong>资料四：</strong>甲公司适用的企业所得税税率为25%，公司项目投资的必要收益率为8%，有关货币时间价值系数如下：(P/A, 8%, 5)=3.9927, (P/F, 8%, 5)=0.6806, (P/A, 8%, 10)=6.7101, (P/F, 8%, 10)=0.4632, (P/A, 10%, 5)=3.7908, (P/F, 10%, 5)=0.6209。</p>
+                        <p class="mt-4"><strong>要求：</strong></p>
+                        <p>(1) 根据资料一和资料四，站在租赁公司角度，计算下列数值：①计算租金时所使用的折现率。②该货架的年租金。</p>
+                        <p>(2) 根据资料二，假定不考虑其他税费，计算甲公司计划内仓储数量应收取的单价。</p>
+                        <p>(3) 根据资料二，若某客户提出额外储存1000件相同的产品，请计算甲公司应设定的最低单价。</p>
+                        <p>(4) 根据资料三和资料四，计算与继续使用旧车相关的下列指标：①每辆旧车当前的账面价值。②处置所有旧车产生的损益对所得税的影响。③现金净流出总现值。</p>
+                        <p>(5) 根据资料三和资料四，计算购买新车的现金净流出总现值。</p>
+                        <p>(6) 根据要求(4)、(5)的计算结果，判断甲公司应当继续使用旧车还是购买新车，并说明理由。</p>
+                    `,
+                    answer: `
+                        <h4 class="text-xl font-semibold mb-2">综合题2 答案与解析</h4>
+                        <p><strong>(1)计算租金时所使用的折现率。②该货架的年租金。</strong></p>
+                        <p>① 计算租金时使用的折现率 = 年利率 + 租赁手续费率 = 8% + 2% = 10%。</p>
+                        <p>② 设每年年初支付的租金为 A，则：</p>
+                        <p>1000 = A × (P/A, 10%, 5) × (1 + 10%) + 100 × (P/F, 10%, 5)</p>
+                        <p>1000 = A × 3.7908 × 1.1 + 100 × 0.6209</p>
+                        <p>1000 = 4.16988A + 62.09</p>
+                        <p>A = (1000 - 62.09) / 4.16988 ≈ 224.92 (万元)。</p>
+                        <p><strong>(2)计算甲公司计划内仓储数量应收取的单价。</strong></p>
+                        <p>单位固定成本 = 800000 / 10000 = 80 (元/件)。</p>
+                        <p>单位成本 = 200 + 80 = 280 (元/件)。</p>
+                        <p>计划内单价 = 280 × (1 + 20%) = 336 (元/件)。</p>
+                        <p><strong>(3)计算甲公司应设定的最低单价。</strong></p>
+                        <p>额外储存产品的最低单价 = 变动成本 × (1 + 成本利润率) = 200 × (1 + 20%) = 240 (元/件)。</p>
+                        <p><strong>(4)计算与继续使用旧车相关的下列指标：</strong></p>
+                        <p>① 每辆旧车当前的账面价值 = 150000 - 10000 × 5 = 100000 (元)。</p>
+                        <p>② 处置所有旧车产生的损益对所得税的影响 = (账面价值 - 变现价值) × 所得税率 × 车辆数</p>
+                        <p>= (100000 - 30000) × 25% × 10 = 175000 (元)。</p>
+                        <p>③ 现金净流出总现值 = -10 × (30000 + 17500) + 10 × (150000 × 75% - 10000 × 10 × 25%) × (P/A, 8%, 10)</p>
+                        <p>= -475000 + (112500 - 25000) × 6.7101 = -475000 + 87500 × 6.7101 ≈ 1062133.75 (元)。</p>
+                        <p>现金净流出总现值 = -475000 - (150000 × 75% - 10000 × 10 × 25%) × (P/A, 8%, 10) × 10</p>
+                        <p><strong>(5)计算购买新车的现金净流出总现值。</strong></p>
+                        <p>现金净流出总现值 = -5 × 250000 + (50000 × 75% - 5 × 25000 × 25%) × (P/A, 8%, 10)</p>
+                        <p>= -1250000 + (37500 - 31250) × 6.7101 = -1250000 + 6250 × 6.7101 ≈ 1291938.13 (元)。</p>
+                        <p><strong>(6)判断甲公司应当继续使用旧车还是购买新车，并说明理由。</strong></p>
+                        <p>继续使用旧车的现金净流出总现值约为106.21万元，购买新车的现金净流出总现值约为129.19万元。</p>
+                        <p>因为继续使用旧车的现金净流出总现值小于购买新车的现金净流出总现值，所以应当继续使用旧车。</p>
+                    `
+                }
+            }
+        };
+
+        yearSelect.addEventListener('change', () => {
+            const year = yearSelect.value;
+            questionSelect.innerHTML = '<option value="">选择题号</option>';
+            loadBtn.disabled = true;
+            if (year) {
+                const questions = examData[year];
+                for (const q in questions) {
+                    const option = document.createElement('option');
+                    option.value = q;
+                    option.textContent = `综合题 ${q}`;
+                    questionSelect.appendChild(option);
+                }
+                questionSelect.disabled = false;
+            } else {
+                questionSelect.disabled = true;
+            }
+        });
+
+        questionSelect.addEventListener('change', () => {
+            loadBtn.disabled = !questionSelect.value;
+        });
+
+        loadBtn.addEventListener('click', () => {
+            const year = yearSelect.value;
+            const q = questionSelect.value;
+            if (year && q) {
+                const data = examData[year][q];
+                questionDisplay.innerHTML = data.question;
+                const answerBtn = document.createElement('button');
+                answerBtn.id = 'show-answer-btn';
+                answerBtn.textContent = '显示答案';
+                answerBtn.className = 'mt-6 w-full bg-emerald-600 text-white px-4 py-2 rounded-lg shadow-md hover:bg-emerald-700 transition-colors';
+                questionDisplay.appendChild(answerBtn);
+
+                const answerDiv = document.createElement('div');
+                answerDiv.id = 'answer-div';
+                answerDiv.className = 'mt-6 p-4 rounded-lg bg-emerald-50 text-gray-800 hidden answer-content';
+                answerDiv.innerHTML = data.answer;
+                questionDisplay.appendChild(answerDiv);
+
+                answerBtn.addEventListener('click', () => {
+                    const isHidden = answerDiv.classList.contains('hidden');
+                    answerDiv.classList.toggle('hidden');
+                    answerBtn.textContent = isHidden ? '隐藏答案' : '显示答案';
+                });
+
+                resetTimer();
+            }
+        });
+
+        // 消息弹窗
+        function showMessage(text) {
+            messageText.textContent = text;
+            messageBox.classList.remove('hidden');
+        }
+
+        closeMessageBtn.addEventListener('click', () => {
+            messageBox.classList.add('hidden');
+        });
+
+    </script>
+</body>
+</html>
